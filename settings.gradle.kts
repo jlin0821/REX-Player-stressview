@@ -35,6 +35,7 @@ dependencyResolutionManagement {
         includeGroup("com.github.thegrizzlylabs")
         includeGroup("com.github.nanihadesuka")
         includeGroup("com.github.jeziellago")
+        includeGroupByRegex("com\\.github\\.TeamNewPipe.*")
       }
     }
   }
