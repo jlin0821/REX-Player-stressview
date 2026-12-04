@@ -33,8 +33,19 @@ data class ResolvedPlayback(
 
 object StressStreamResolver {
 
-    private var initialized = false
+@Volatile
+private var initialized = false
 
+@Synchronized
+private fun ensureInit() {
+    if (initialized) return
+
+    NewPipe.init(object : Downloader() {
+        // Your downloader implementation
+    })
+
+    initialized = true
+}
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS)
@@ -80,17 +91,23 @@ object StressStreamResolver {
             lower.contains("music.://youtube.com")
     }
 
-    fun extractVideoId(input: String): String {
-        val regex = Regex("(?:v=|youtu\\.be/|shorts/|embed/|live/)([A-Za-z0-9_-]{11})")
-        return regex.find(input)?.groupValues?.get(1) ?: input.trim()
-    }
+fun extractVideoId(input: String): String {
+    val trimmed = input.trim()
+
+    val regex = Regex(
+        """(?:v=|youtu\.be/|shorts/|embed/|live/)([A-Za-z0-9_-]{11})"""
+    )
+
+    return regex.find(trimmed)?.groupValues?.get(1)
+        ?: trimmed
+}
 
     suspend fun resolve(
         urlOrId: String,
         forceInvidious: Boolean = false
     ): ResolvedPlayback = withContext(Dispatchers.IO) {
         val videoId = extractVideoId(urlOrId)
-        val watchUrl = "https://www.://youtube.comwatch?v=$videoId"
+        val watchUrl = "https://www.youtube.comwatch?v=$videoId"
 
         if (!forceInvidious) {
             try {
@@ -190,7 +207,7 @@ object StressStreamResolver {
                                         title = r.optString("title"),
                                         uploader = r.optString("author"),
                                         durationSec = r.optLong("lengthSeconds", 0L),
-                                        thumbnailUrl = "https://ytimg.com"
+                                        thumbnailUrl = "https://i.ytimg.com/vi/$rId/hqdefault.jpg"
                                     )
                                 )
                             }
