@@ -39,50 +39,47 @@ private var initialized = false
 @Synchronized
 private fun ensureInit() {
     if (initialized) return
-
-    NewPipe.init(object : Downloader() {
-        // Your downloader implementation
-    })
-
-    initialized = true
-}
-    private val client = OkHttpClient.Builder()
-        .connectTimeout(10, TimeUnit.SECONDS)
-        .readTimeout(15, TimeUnit.SECONDS)
+    val client = OkHttpClient.Builder()
+        .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    // Public Invidious API fallback instances (editable)
-    var invidiousInstances = listOf(
-        "https://nadeko.net",
-        "https://nerdvpn.de",
-        "https://yewtu.be"
-    )
+    NewPipe.init(object : Downloader() {
+        override fun execute(request: Request): Response {
+            val httpMethod = request.httpMethod()
+            val url = request.url()
+            val headers = request.headers()
+            val dataToSend = request.dataToSend()
 
-    private fun ensureInit() {
-        if (initialized) return
-        NewPipe.init(object : Downloader() {
-            override fun execute(request: Request): Response {
-                val builder = okhttp3.Request.Builder()
-                    .url(request.url())
-                    .method(request.httpMethod(), request.dataToSend()?.toRequestBody())
+            val requestBody = dataToSend?.toRequestBody(null)
+            val okHttpRequestBuilder = okhttp3.Request.Builder()
+                .method(httpMethod, requestBody)
+                .url(url)
+                .addHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0")
 
-                request.headers().forEach { (k, vals) ->
-                    vals.forEach { v -> builder.addHeader(k, v) }
-                }
-
-                client.newCall(builder.build()).execute().use { res ->
-                    return Response(
-                        res.code,
-                        res.message,
-                        res.headers.toMultimap(),
-                        res.body?.string(),
-                        res.request.url.toString()
-                    )
+            headers.forEach { (headerName, headerValueList) ->
+                if (headerValueList.size > 1) {
+                    okHttpRequestBuilder.removeHeader(headerName)
+                    headerValueList.forEach { okHttpRequestBuilder.addHeader(headerName, it) }
+                } else if (headerValueList.size == 1) {
+                    okHttpRequestBuilder.header(headerName, headerValueList[0])
                 }
             }
-        })
-        initialized = true
-    }
+
+            client.newCall(okHttpRequestBuilder.build()).execute().use { response ->
+                val responseBodyToReturn = response.body?.string()
+                val latestUrl = response.request.url.toString()
+                return Response(
+                    response.code,
+                    response.message,
+                    response.headers.toMultimap(),
+                    responseBodyToReturn,
+                    latestUrl
+                )
+            }
+        }
+    })
+    initialized = true
+}
 
     fun isYouTubeUrl(input: String): Boolean {
         val lower = input.lowercase()
