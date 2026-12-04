@@ -190,6 +190,9 @@ room {
 }
 
 dependencies {
+implementation("com.github.TeamNewPipe:NewPipeExtractor:v0.24.4")
+implementation("com.squareup.okhttp3:okhttp:4.12.0")
+implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1
   implementation(libs.splashScreen)
   implementation(libs.androidx.activity.compose)
   implementation(platform(libs.androidx.compose.bom))
